@@ -1,69 +1,65 @@
 /** @odoo-module **/
-/* global FileReader, FormData */
+/* global FileReader */
 import publicWidget from "@web/legacy/js/public/public_widget";
-import {rpc} from "@web/core/network/rpc";
 
 publicWidget.registry.SurveyFormWidget.include({
-    _getSubmitBinaryValues(params) {
-        const self = this;
-        let promises = [];
-        for (const el of self.el.querySelectorAll("[data-question-type]")) {
-            switch (el.dataset.questionType) {
-                case "binary":
-                case "multi_binary":
-                    promises = promises.concat(
-                        self._getSubmitAnswersBinary(params, el)
-                    );
-                    break;
-            }
-        }
-        return promises;
-    },
-    _getSubmitAnswersBinary(params, el) {
-        const question_id = el.name;
-        return Array.prototype.map.call(el.files, (file) => {
-            return this._readFileAsDataURL(file).then(function (sDataURL) {
-                if (!params[question_id]) {
-                    params[question_id] = [];
-                }
-                params[question_id].push({
-                    data: sDataURL.split(",")[1],
-                    filename: file.name,
-                    size: file.size,
-                    type: file.type,
-                });
-            });
+    /**
+     * Read the selected files before delegating to the standard submit
+     * flow, so that validation, session handling and navigation stay those
+     * of the survey module.
+     */
+    _submitForm(options) {
+        // This._super is only bound during the synchronous call, while the
+        // selected files are read asynchronously: keep a reference to it.
+        const superSubmit = this._super.bind(this);
+        return this._getSubmitBinaryValues().then((values) => {
+            this._binaryValues = values;
+            return superSubmit(options);
         });
     },
+
+    _prepareSubmitValues(formData, params) {
+        const result = this._super(formData, params);
+        Object.assign(params, this._binaryValues || {});
+        return result;
+    },
+
+    /**
+     * @returns {Promise<Object>} the selected files, by question id, encoded
+     *   as expected by the server (base64 without the data URL prefix).
+     */
+    async _getSubmitBinaryValues() {
+        const values = {};
+        const inputs = this.el.querySelectorAll(
+            "input[type=file][data-question-type='binary'], " +
+                "input[type=file][data-question-type='multi_binary']"
+        );
+        await Promise.all(
+            Array.from(inputs, (input) => this._addSubmitBinaryValues(values, input))
+        );
+        return values;
+    },
+
+    async _addSubmitBinaryValues(values, input) {
+        if (!input.files.length) {
+            return;
+        }
+        values[input.name] = await Promise.all(
+            Array.from(input.files, async (file) => ({
+                data: (await this._readFileAsDataURL(file)).split(",")[1],
+                filename: file.name,
+                size: file.size,
+                type: file.type,
+            }))
+        );
+    },
+
     _readFileAsDataURL(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = (e) => resolve(e.target.result);
+            reader.onload = (event) => resolve(event.target.result);
             reader.onerror = reject;
             reader.readAsDataURL(file);
         });
-    },
-    _submitForm: async function (options) {
-        const self = this;
-        const params = {};
-        const binaryPromises = self._getSubmitBinaryValues(params);
-        if (binaryPromises.length > 0 && !self.options.isStartScreen) {
-            const $form = self.$("form");
-            const formData = new FormData($form[0]);
-            if (options.previousPageId) {
-                params.previous_page_id = options.previousPageId;
-            }
-            self._prepareSubmitValues(formData, params);
-            const route = "/survey/submit";
-            Promise.all(binaryPromises).then(function () {
-                const submitPromise = rpc(
-                    `${route}/${self.options.surveyToken}/${self.options.answerToken}`,
-                    params
-                );
-                self._nextScreen(submitPromise, options);
-            });
-        } else {
-            return self._super(options);
-        }
     },
 });
