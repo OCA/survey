@@ -53,8 +53,8 @@ class SurveyUserInputLine(models.Model):
                 ):
                     raise ValidationError(
                         self.env._(
-                            "The file cannot exceed %sMB in size.",
-                            rec.question_id.max_filesize / 1024 / 1024,
+                            "The file cannot exceed %(max_filesize)sMB in size.",
+                            max_filesize=rec.question_id.max_filesize / 1024 / 1024,
                         )
                     )
                 if (
@@ -63,8 +63,8 @@ class SurveyUserInputLine(models.Model):
                 ):
                     raise ValidationError(
                         self.env._(
-                            "Only files with %s mime types are allowed.",
-                            rec.question_id.allowed_filemimetypes,
+                            "Only files with %(mimetypes)s mime types are allowed.",
+                            mimetypes=", ".join(sorted(allowed_mimetypes)),
                         )
                     )
 
