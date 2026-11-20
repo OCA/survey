@@ -25,7 +25,7 @@
                 <t t-foreach="answer_lines[0].answer_binary_ids" t-as="answer_binary">
                     <t t-if="answer_binary.is_binary_image">
                         <img
-                            t-attf-src="/web/image?model=#{answer_binary._name}&amp;id=#{answer_binary.id}&amp;field=value_binary"
+                            t-attf-src="/web/image?model=#{answer_binary._name}&amp;id=#{answer_binary.id}&amp;field=value_binary&amp;access_token=#{answer_binary.value_binary_access_token}"
                         />
                     </t>
                     <t t-elif="answer_binary.value_binary">

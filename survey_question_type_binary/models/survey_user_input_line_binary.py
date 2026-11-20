@@ -4,6 +4,7 @@ import base64
 
 from odoo import api, fields, models
 from odoo.tools.mimetypes import guess_mimetype
+from odoo.tools.misc import limited_field_access_token
 
 VALID_MIMETYPES = [
     "image/jpeg",
@@ -38,6 +39,11 @@ class SurveyUserInputLineBinary(models.Model):
         store=True,
         readonly=True,
     )
+    value_binary_access_token = fields.Char(
+        compute="_compute_value_binary_access_token",
+        help="Token granting access to the file through /web/image, so that "
+        "respondents can see their own uploads without widening the ACLs.",
+    )
     value_binary_size = fields.Integer(
         compute="_compute_binary_data",
         store=True,
@@ -59,3 +65,12 @@ class SurveyUserInputLineBinary(models.Model):
                 input_line.value_binary
             ).count("=", -2)
             input_line.is_binary_image = input_line.value_binary_type in VALID_MIMETYPES
+
+    @api.depends("value_binary")
+    def _compute_value_binary_access_token(self):
+        for binary in self:
+            binary.value_binary_access_token = (
+                limited_field_access_token(binary, "value_binary")
+                if binary.value_binary
+                else False
+            )
