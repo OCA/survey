@@ -1,7 +1,6 @@
 # Copyright 2023 Jose Zambudio - Aures Tic <jose@aurestic.es>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 import base64
-import contextlib
 
 from odoo import fields, models
 from odoo.tools.mimetypes import guess_mimetype
@@ -42,60 +41,39 @@ class SurveyQuestion(models.Model):
     def _validate_binary(self, answers):
         self.ensure_one()
         errors = {}
-        allowed_mimetypes = self._get_allowed_mimetypes()
-        if self.question_type == "binary":
-            # a single file question takes one file, whatever the client sends
-            if not isinstance(answers, (list | tuple)):
-                answers = [answers]
-            if len([answer for answer in answers if answer]) > 1:
-                return {
-                    self.id: self.env._("Only one file can be uploaded per question.")
-                }
-        # Empty answer to mandatory question
+        if not isinstance(answers, list | tuple):
+            answers = [answers]
+        answers = [answer for answer in answers if answer]
+        if self.question_type == "binary" and len(answers) > 1:
+            errors[self.id] = self.env._("Only one file can be uploaded per question.")
+            return errors
         if self.constr_mandatory and not answers:
-            errors.update({self.id: self.constr_error_msg})
-        if answers:
-            if not isinstance(answers, (list | tuple)):
-                answers = [answers]
-            for answer in answers:
-                try:
-                    data = answer.get("data")
-                    filesize = (
-                        data and (len(data) * 3) / 4 - str(data).count("=", -2) or 0
-                    )
-                    filemimetype = (
-                        data and guess_mimetype(base64.b64decode(data)) or False
-                    )
-                    answer.update(
-                        {
-                            "size": filesize,
-                            "type": filemimetype,
-                        }
-                    )
-                except ValueError:
-                    errors.update({self.id: "This is not a file"})
+            errors[self.id] = self.constr_error_msg
+            return errors
+        allowed_mimetypes = self._get_allowed_mimetypes()
+        for answer in answers:
+            try:
+                content = base64.b64decode(answer.get("data") or "", validate=True)
+            except (TypeError, ValueError):
+                errors[self.id] = self.env._("This is not a file")
+                return errors
+            if not content:
+                if self.constr_mandatory:
+                    errors[self.id] = self.constr_error_msg
                     return errors
-                with contextlib.suppress(Exception):
-                    # 0 answer to mandatory question
-                    if self.constr_mandatory and not data:
-                        errors.update({self.id: self.constr_error_msg})
-                    else:
-                        if allowed_mimetypes and filemimetype not in allowed_mimetypes:
-                            errors.update(
-                                {
-                                    self.id: self.env._(
-                                        "Only files with %s mime types are allowed.",
-                                        self.allowed_filemimetypes,
-                                    )
-                                }
-                            )
-                        if self.max_filesize and filesize > self.max_filesize:
-                            errors.update(
-                                {
-                                    self.id: self.env._(
-                                        "The file cannot exceed %sMB in size.",
-                                        self.max_filesize / 1024 / 1024,
-                                    )
-                                }
-                            )
+                continue
+            filemimetype = guess_mimetype(content)
+            answer.update({"size": len(content), "type": filemimetype})
+            if allowed_mimetypes and filemimetype not in allowed_mimetypes:
+                errors[self.id] = self.env._(
+                    "Only files with %(mimetypes)s mime types are allowed.",
+                    mimetypes=", ".join(sorted(allowed_mimetypes)),
+                )
+                return errors
+            if self.max_filesize and len(content) > self.max_filesize:
+                errors[self.id] = self.env._(
+                    "The file cannot exceed %(max_filesize)sMB in size.",
+                    max_filesize=self.max_filesize / 1024 / 1024,
+                )
+                return errors
         return errors

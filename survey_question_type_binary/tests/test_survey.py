@@ -116,18 +116,16 @@ class TestSurvey(common.SurveyCase):
         )
         self.assertEqual(
             self.question_binary.validate_question({"data": self.image_base64}),
-            {self.question_binary.id: f"The file cannot exceed {1 / 1024}MB in size."},
-        )
-        self.question_binary.max_filesize = 2097152  # Increse to 2.0MB
-        self.assertEqual(
-            self.question_binary.validate_question({"data": self.image_base64}),
             {
                 self.question_binary.id: (
-                    "Only files with {} mime types are allowed.".format(
-                        "application/pdf"
-                    )
+                    "Only files with application/pdf mime types are allowed."
                 )
             },
+        )
+        self.question_binary.allowed_filemimetypes = "image/png"
+        self.assertEqual(
+            self.question_binary.validate_question({"data": self.image_base64}),
+            {self.question_binary.id: f"The file cannot exceed {1 / 1024}MB in size."},
         )
 
     def test_02_question_binary_with_valid_values(self):
@@ -448,7 +446,7 @@ class TestSurvey(common.SurveyCase):
             ),
             {
                 question_binary.id: (
-                    "Only files with image/pngx, image/jpegy mime types are allowed."
+                    "Only files with image/jpegy, image/pngx mime types are allowed."
                 )
             },
         )
@@ -473,3 +471,16 @@ class TestSurvey(common.SurveyCase):
                 question=question_binary,
                 answer={"data": self.image_base64, "filename": "a.png"},
             )
+
+    def test_20_save_lines_ignores_an_empty_upload(self):
+        question_binary = self._create_binary_question()
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": "", "filename": "a.png"},
+        )
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == question_binary
+        )
+        self.assertEqual(len(line), 1)
+        self.assertTrue(line.skipped)
+        self.assertFalse(line.answer_binary_ids)
