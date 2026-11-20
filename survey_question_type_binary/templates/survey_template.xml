@@ -4,7 +4,7 @@
         id="question_conainer_inh_type_binary"
         inherit_id="survey.question_container"
     >
-        <xpath expr="//t[@t-call='survey.question_matrix']/.." position="after">
+        <xpath expr="//t[@t-call='survey.question_matrix']" position="after">
             <t t-if="question.question_type in ('binary', 'multi_binary')">
                 <t t-call="survey_question_type_binary.question_binary" />
             </t>
@@ -12,7 +12,7 @@
     </template>
 
     <template id="survey_page_print" inherit_id="survey.survey_page_print">
-        <xpath expr="//t[@t-call='survey.question_matrix']/.." position="after">
+        <xpath expr="//t[@t-call='survey.question_matrix']" position="after">
             <t t-if="question.question_type in ('binary', 'multi_binary')">
                 <t t-call="survey_question_type_binary.question_binary" />
             </t>
