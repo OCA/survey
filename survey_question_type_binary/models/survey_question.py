@@ -34,6 +34,14 @@ class SurveyQuestion(models.Model):
     def _validate_binary(self, answers):
         self.ensure_one()
         errors = {}
+        if self.question_type == "binary":
+            # a single file question takes one file, whatever the client sends
+            if not isinstance(answers, (list | tuple)):
+                answers = [answers]
+            if len([answer for answer in answers if answer]) > 1:
+                return {
+                    self.id: self.env._("Only one file can be uploaded per question.")
+                }
         # Empty answer to mandatory question
         if self.constr_mandatory and not answers:
             errors.update({self.id: self.constr_error_msg})

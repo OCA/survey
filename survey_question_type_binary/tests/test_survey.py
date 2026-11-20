@@ -419,3 +419,21 @@ class TestSurvey(common.SurveyCase):
         self.assertEqual(len(line), 1)
         self.assertFalse(line.skipped)
         self.assertEqual(line.answer_binary_ids.mapped("filename"), ["a.png"])
+
+    def test_16_binary_question_accepts_a_single_file(self):
+        question_binary = self._create_binary_question(constr_mandatory=True)
+        answers = [
+            {"data": self.image_base64, "filename": "a.png"},
+            {"data": self.image_base64, "filename": "b.png"},
+        ]
+        self.assertEqual(
+            question_binary.validate_question(answers),
+            {question_binary.id: "Only one file can be uploaded per question."},
+        )
+        with self.assertRaises(UserError):
+            self.user_input1._save_lines(question=question_binary, answer=answers)
+        self.assertFalse(
+            self.user_input1.user_input_line_ids.filtered(
+                lambda r: r.question_id == question_binary
+            )
+        )
