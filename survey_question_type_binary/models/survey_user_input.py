@@ -1,6 +1,7 @@
 # Copyright 2023 Jose Zambudio - Aures Tic <jose@aurestic.es>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 from odoo import models
+from odoo.exceptions import UserError
 from odoo.fields import Command
 
 
@@ -18,6 +19,8 @@ class SurveyUserInput(models.Model):
                 ("question_id", "=", question.id),
             ]
         )
+        if old_answers and not overwrite_existing:
+            raise UserError(self.env._("This answer cannot be overwritten."))
         answers = answer if isinstance(answer, list | tuple) else [answer]
         answers = [binary for binary in answers if binary]
         if not answers and old_answers.answer_binary_ids:

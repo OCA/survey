@@ -388,6 +388,23 @@ class TestSurvey(common.SurveyCase):
         self.assertEqual(len(line), 1)
         self.assertEqual(line.answer_binary_ids.mapped("filename"), ["b.png"])
 
+    def test_14_save_lines_respects_overwrite_existing(self):
+        question_binary = self._create_binary_question()
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "a.png"},
+        )
+        with self.assertRaises(UserError):
+            self.user_input1._save_lines(
+                question=question_binary,
+                answer={"data": self.image_base64, "filename": "b.png"},
+                overwrite_existing=False,
+            )
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == question_binary
+        )
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["a.png"])
+
     def test_15_save_lines_keeps_stored_files_without_new_upload(self):
         question_binary = self._create_binary_question()
         self.user_input1._save_lines(
