@@ -437,3 +437,39 @@ class TestSurvey(common.SurveyCase):
                 lambda r: r.question_id == question_binary
             )
         )
+
+    def test_17_allowed_filemimetypes_not_matched_by_substring(self):
+        question_binary = self._create_binary_question(
+            allowed_filemimetypes="image/pngx, image/jpegy"
+        )
+        self.assertEqual(
+            question_binary.validate_question(
+                {"data": self.image_base64, "filename": "a.png"}
+            ),
+            {
+                question_binary.id: (
+                    "Only files with image/pngx, image/jpegy mime types are allowed."
+                )
+            },
+        )
+
+    def test_18_allowed_filemimetypes_list_with_spaces(self):
+        question_binary = self._create_binary_question(
+            allowed_filemimetypes="image/png, image/jpeg"
+        )
+        self.assertEqual(
+            question_binary.validate_question(
+                {"data": self.image_base64, "filename": "a.png"}
+            ),
+            {},
+        )
+
+    def test_19_binary_line_mimetype_constraint_uses_the_configured_list(self):
+        question_binary = self._create_binary_question(
+            allowed_filemimetypes="image/pngx"
+        )
+        with self.assertRaises(ValidationError):
+            self.user_input1._save_lines(
+                question=question_binary,
+                answer={"data": self.image_base64, "filename": "a.png"},
+            )

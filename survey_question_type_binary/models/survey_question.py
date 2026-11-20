@@ -26,6 +26,14 @@ class SurveyQuestion(models.Model):
         "to allow any value.",
     )
 
+    def _get_allowed_mimetypes(self):
+        self.ensure_one()
+        return {
+            mimetype.strip()
+            for mimetype in (self.allowed_filemimetypes or "").split(",")
+            if mimetype.strip()
+        }
+
     def validate_question(self, answer, comment=None):
         if self.question_type in ("binary", "multi_binary"):
             return self._validate_binary(answer)
@@ -34,6 +42,7 @@ class SurveyQuestion(models.Model):
     def _validate_binary(self, answers):
         self.ensure_one()
         errors = {}
+        allowed_mimetypes = self._get_allowed_mimetypes()
         if self.question_type == "binary":
             # a single file question takes one file, whatever the client sends
             if not isinstance(answers, (list | tuple)):
@@ -71,10 +80,7 @@ class SurveyQuestion(models.Model):
                     if self.constr_mandatory and not data:
                         errors.update({self.id: self.constr_error_msg})
                     else:
-                        if (
-                            self.allowed_filemimetypes
-                            and filemimetype not in self.allowed_filemimetypes
-                        ):
+                        if allowed_mimetypes and filemimetype not in allowed_mimetypes:
                             errors.update(
                                 {
                                     self.id: self.env._(

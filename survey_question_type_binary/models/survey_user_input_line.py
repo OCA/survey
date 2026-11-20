@@ -45,6 +45,7 @@ class SurveyUserInputLine(models.Model):
                 or rec.answer_type not in ("binary", "multi_binary")
             ):
                 continue
+            allowed_mimetypes = rec.question_id._get_allowed_mimetypes()
             for answer_binary in rec.answer_binary_ids:
                 if (
                     rec.question_id.max_filesize
@@ -57,9 +58,8 @@ class SurveyUserInputLine(models.Model):
                         )
                     )
                 if (
-                    rec.question_id.allowed_filemimetypes
-                    and answer_binary.value_binary_type
-                    not in rec.question_id.allowed_filemimetypes
+                    allowed_mimetypes
+                    and answer_binary.value_binary_type not in allowed_mimetypes
                 ):
                     raise ValidationError(
                         self.env._(
