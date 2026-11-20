@@ -2,7 +2,7 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 import base64
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools.misc import file_path
 
 from odoo.addons.survey.tests import common
@@ -339,3 +339,66 @@ class TestSurvey(common.SurveyCase):
             lambda r: r.question_id == q_bin
         )
         self.assertTrue(line.skipped)
+
+    def _create_binary_question(self, **values):
+        defaults = {
+            "title": "Test Binary",
+            "survey_id": self.survey1.id,
+            "page_id": self.page1.id,
+            "question_type": "binary",
+            "allowed_filemimetypes": "image/png",
+            "max_filesize": 2097152,
+        }
+        defaults.update(values)
+        return (
+            self.env["survey.question"].with_user(self.survey_manager).create(defaults)
+        )
+
+    def test_12_save_lines_replaces_previous_files(self):
+        self.user_input1._save_lines(
+            question=self.question_multi_binary,
+            answer=[
+                {"data": self.image_base64, "filename": "a.png"},
+                {"data": self.image_base64, "filename": "b.png"},
+            ],
+        )
+        self.user_input1._save_lines(
+            question=self.question_multi_binary,
+            answer=[{"data": self.image_base64, "filename": "c.png"}],
+        )
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == self.question_multi_binary
+        )
+        self.assertEqual(len(line), 1)
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["c.png"])
+
+    def test_13_save_lines_replaces_previous_single_file(self):
+        question_binary = self._create_binary_question()
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "a.png"},
+        )
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "b.png"},
+        )
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == question_binary
+        )
+        self.assertEqual(len(line), 1)
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["b.png"])
+
+    def test_15_save_lines_keeps_stored_files_without_new_upload(self):
+        question_binary = self._create_binary_question()
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "a.png"},
+        )
+        # going back sends no file for a question that already has one
+        self.user_input1._save_lines(question=question_binary, answer=[])
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == question_binary
+        )
+        self.assertEqual(len(line), 1)
+        self.assertFalse(line.skipped)
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["a.png"])
