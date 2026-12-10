@@ -155,3 +155,25 @@ class TestSurveyBinaryHttp(HttpCase):
             lambda r: r.question_id == question
         )
         self.assertEqual(line.answer_binary_ids.mapped("filename"), ["photo.png"])
+
+    def test_04_internal_user_without_survey_rights_reads_own_upload(self):
+        """The token keeps working for respondents without access to the model"""
+        self.env["res.users"].with_context(no_reset_password=True).create(
+            {
+                "name": "Employee without survey rights",
+                "login": "employee_no_survey",
+                "password": "employee_no_survey",
+                "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+            }
+        )
+        self.authenticate("employee_no_survey", "employee_no_survey")
+        url = (
+            "/web/image?model=survey.user_input.line_binary"
+            f"&id={self.binary.id}&field=value_binary"
+        )
+        self.assertNotEqual(self.url_open(url).content, self.image)
+        response = self.url_open(
+            f"{url}&access_token={self.binary.value_binary_access_token}"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, self.image)
