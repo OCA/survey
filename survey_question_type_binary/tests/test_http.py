@@ -70,3 +70,88 @@ class TestSurveyBinaryHttp(HttpCase):
             f"id={self.binary.id}&amp;field=value_binary&amp;access_token=",
             response.text,
         )
+
+    def _submit_page(self, survey, user_input, page, values):
+        response = self.opener.post(
+            url=f"{survey.get_base_url()}/survey/submit/"
+            f"{survey.access_token}/{user_input.access_token}",
+            json={"params": dict(values, page_id=page.id)},
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()["result"][1]
+
+    def test_03_go_back_to_answered_mandatory_question(self):
+        survey = self.env["survey.survey"].create(
+            {
+                "title": "Roaming binary survey",
+                "questions_layout": "page_per_section",
+                "users_can_go_back": True,
+            }
+        )
+        page_1, page_2 = self.env["survey.question"].create(
+            [
+                {
+                    "title": "Files",
+                    "survey_id": survey.id,
+                    "sequence": 1,
+                    "is_page": True,
+                },
+                {
+                    "title": "End",
+                    "survey_id": survey.id,
+                    "sequence": 3,
+                    "is_page": True,
+                },
+            ]
+        )
+        question = self.env["survey.question"].create(
+            {
+                "title": "Your photo",
+                "survey_id": survey.id,
+                "sequence": 2,
+                "page_id": page_1.id,
+                "question_type": "binary",
+                "constr_mandatory": True,
+            }
+        )
+        self.env["survey.question"].create(
+            {
+                "title": "Comments",
+                "survey_id": survey.id,
+                "sequence": 4,
+                "page_id": page_2.id,
+                "question_type": "char_box",
+            }
+        )
+        user_input = self.env["survey.user_input"].create({"survey_id": survey.id})
+        user_input._mark_in_progress()
+
+        # nothing uploaded: required, with the default message
+        result = self._submit_page(survey, user_input, page_1, {})
+        self.assertEqual(result.get("error"), "validation")
+        self.assertEqual(
+            result["fields"], {str(question.id): "This question requires an answer."}
+        )
+
+        self._submit_page(
+            survey,
+            user_input,
+            page_1,
+            {
+                str(question.id): [
+                    {"data": self.image_base64.decode(), "filename": "photo.png"}
+                ]
+            },
+        )
+        line = user_input.user_input_line_ids.filtered(
+            lambda r: r.question_id == question
+        )
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["photo.png"])
+
+        # back on the page: the input is hidden and the file is not sent again
+        result = self._submit_page(survey, user_input, page_1, {})
+        self.assertNotEqual(result.get("error"), "validation")
+        line = user_input.user_input_line_ids.filtered(
+            lambda r: r.question_id == question
+        )
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["photo.png"])

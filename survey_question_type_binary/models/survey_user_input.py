@@ -19,15 +19,16 @@ class SurveyUserInput(models.Model):
                 ("question_id", "=", question.id),
             ]
         )
-        if old_answers and not overwrite_existing:
-            raise UserError(self.env._("This answer cannot be overwritten."))
         answers = answer if isinstance(answer, list | tuple) else [answer]
         answers = [binary for binary in answers if binary and binary.get("data")]
         if question.question_type == "binary" and len(answers) > 1:
             raise UserError(self.env._("Only one file can be uploaded per question."))
         if not answers and old_answers.answer_binary_ids:
-            # nothing uploaded this time: keep the files of the previous pass
+            # nothing uploaded this time: keep the files of the previous pass,
+            # nothing is overwritten
             return old_answers
+        if old_answers and not overwrite_existing:
+            raise UserError(self.env._("This answer cannot be overwritten."))
         vals = self._get_line_answer_values(question, answers, question.question_type)
         old_answers.sudo().unlink()
         return self.env["survey.user_input.line"].create(vals)
