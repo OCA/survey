@@ -177,3 +177,39 @@ class TestSurveyBinaryHttp(HttpCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, self.image)
+
+    def test_05_print_page_links_other_files_for_download(self):
+        question = self.env["survey.question"].create(
+            {
+                "title": "Upload a PDF",
+                "survey_id": self.survey.id,
+                "page_id": self.page.id,
+                "sequence": 20,
+                "question_type": "binary",
+                "allowed_filemimetypes": "application/pdf",
+            }
+        )
+        user_input = self.env["survey.user_input"].create({"survey_id": self.survey.id})
+        user_input._mark_in_progress()
+        pdf = b"%PDF-1.4\n%%EOF\n"
+        user_input._save_lines(
+            question,
+            {"data": base64.b64encode(pdf).decode(), "filename": "document.pdf"},
+        )
+        binary = user_input.user_input_line_ids.answer_binary_ids
+        response = self.url_open(
+            f"/survey/print/{self.survey.access_token}"
+            f"?answer_token={user_input.access_token}"
+        )
+        self.assertEqual(response.status_code, 200)
+        url = (
+            "/web/content?model=survey.user_input.line_binary"
+            f"&id={binary.id}&field=value_binary&filename_field=filename"
+            f"&download=true&access_token={binary.value_binary_access_token}"
+        )
+        self.assertIn(url.replace("&", "&amp;"), response.text)
+        response = self.url_open(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, pdf)
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        self.assertIn("document.pdf", response.headers["Content-Disposition"])

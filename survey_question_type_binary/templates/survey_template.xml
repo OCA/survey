@@ -30,7 +30,12 @@
                     </t>
                     <t t-elif="answer_binary.value_binary">
                         <p>
-                            <t t-out="answer_binary.filename" />
+                            <a
+                                t-attf-href="/web/content?model=#{answer_binary._name}&amp;id=#{answer_binary.id}&amp;field=value_binary&amp;filename_field=filename&amp;download=true&amp;access_token=#{answer_binary.value_binary_access_token}"
+                            >
+                                <i class="fa fa-download me-1" />
+                                <t t-out="answer_binary.filename" />
+                            </a>
                         </p>
                     </t>
                     <t t-else="">

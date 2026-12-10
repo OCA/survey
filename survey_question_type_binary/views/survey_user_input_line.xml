@@ -18,7 +18,7 @@
                             <t t-name="card">
                                 <div class="oe_kanban_global_click">
                                     <div class="o_kanban_image">
-                                        <aside>
+                                        <aside t-if="record.is_binary_image.raw_value">
                                             <field
                                                 name="value_binary"
                                                 widget="image"
