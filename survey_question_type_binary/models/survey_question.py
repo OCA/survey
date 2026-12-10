@@ -33,6 +33,32 @@ class SurveyQuestion(models.Model):
             if mimetype.strip()
         }
 
+    def _get_binary_mandatory_error(self):
+        self.ensure_one()
+        return self.constr_error_msg or self.env._("This question requires an answer.")
+
+    def _has_stored_binary_answer(self):
+        """Whether the attempt being submitted already holds files for this
+        question, so that a page submitted again without a new upload keeps
+        them instead of failing the mandatory check. The attempt is given by
+        the submit route through the context."""
+        self.ensure_one()
+        user_input_id = self.env.context.get("survey_binary_user_input_id")
+        if not user_input_id:
+            return False
+        return bool(
+            self.env["survey.user_input.line"]
+            .sudo()
+            .search_count(
+                [
+                    ("user_input_id", "=", user_input_id),
+                    ("question_id", "=", self.id),
+                    ("answer_binary_ids", "!=", False),
+                ],
+                limit=1,
+            )
+        )
+
     def validate_question(self, answer, comment=None):
         if self.question_type in ("binary", "multi_binary"):
             return self._validate_binary(answer)
@@ -47,8 +73,9 @@ class SurveyQuestion(models.Model):
         if self.question_type == "binary" and len(answers) > 1:
             errors[self.id] = self.env._("Only one file can be uploaded per question.")
             return errors
-        if self.constr_mandatory and not answers:
-            errors[self.id] = self.constr_error_msg
+        if not answers:
+            if self.constr_mandatory and not self._has_stored_binary_answer():
+                errors[self.id] = self._get_binary_mandatory_error()
             return errors
         allowed_mimetypes = self._get_allowed_mimetypes()
         for answer in answers:
@@ -58,8 +85,8 @@ class SurveyQuestion(models.Model):
                 errors[self.id] = self.env._("This is not a file")
                 return errors
             if not content:
-                if self.constr_mandatory:
-                    errors[self.id] = self.constr_error_msg
+                if self.constr_mandatory and not self._has_stored_binary_answer():
+                    errors[self.id] = self._get_binary_mandatory_error()
                     return errors
                 continue
             filemimetype = guess_mimetype(content)

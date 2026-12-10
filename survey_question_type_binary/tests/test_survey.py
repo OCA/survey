@@ -104,11 +104,11 @@ class TestSurvey(common.SurveyCase):
     def test_01_question_binary_with_error_values(self):
         self.assertEqual(
             self.question_binary.validate_question({}),
-            {self.question_binary.id: self.question_binary.constr_error_msg},
+            {self.question_binary.id: "This question requires an answer."},
         )
         self.assertEqual(
             self.question_binary.validate_question({"data": b""}),
-            {self.question_binary.id: self.question_binary.constr_error_msg},
+            {self.question_binary.id: "This question requires an answer."},
         )
         self.assertEqual(
             self.question_binary.validate_question({"data": "This is not a file"}),
@@ -484,3 +484,50 @@ class TestSurvey(common.SurveyCase):
         self.assertEqual(len(line), 1)
         self.assertTrue(line.skipped)
         self.assertFalse(line.answer_binary_ids)
+
+    def test_21_mandatory_error_uses_the_configured_message(self):
+        question_binary = self._create_binary_question(
+            constr_mandatory=True, constr_error_msg="Please upload your photo."
+        )
+        self.assertEqual(
+            question_binary.validate_question([]),
+            {question_binary.id: "Please upload your photo."},
+        )
+
+    def test_22_mandatory_question_with_stored_file_accepts_no_new_upload(self):
+        question_binary = self._create_binary_question(constr_mandatory=True)
+        question = question_binary.with_context(
+            survey_binary_user_input_id=self.user_input1.id
+        )
+        # nothing stored yet: the answer is still required
+        self.assertEqual(
+            question.validate_question([]),
+            {question_binary.id: "This question requires an answer."},
+        )
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "a.png"},
+        )
+        # going back to the page: the file is stored, nothing is sent again
+        self.assertEqual(question.validate_question([]), {})
+        self.assertEqual(question.validate_question({"data": ""}), {})
+        # without the attempt, validation cannot know about the stored file
+        self.assertEqual(
+            question_binary.validate_question([]),
+            {question_binary.id: "This question requires an answer."},
+        )
+
+    def test_23_no_new_upload_does_not_overwrite_when_overwrite_disabled(self):
+        question_binary = self._create_binary_question(constr_mandatory=True)
+        self.user_input1._save_lines(
+            question=question_binary,
+            answer={"data": self.image_base64, "filename": "a.png"},
+        )
+        # keeping the stored file overwrites nothing, so it must not raise
+        self.user_input1._save_lines(
+            question=question_binary, answer=[], overwrite_existing=False
+        )
+        line = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == question_binary
+        )
+        self.assertEqual(line.answer_binary_ids.mapped("filename"), ["a.png"])
