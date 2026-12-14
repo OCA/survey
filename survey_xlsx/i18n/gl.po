@@ -6,39 +6,44 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
-"Last-Translator: Automatically generated\n"
+"Last-Translator: Pablo Castelo <pablocv@gmx.es>\n"
 "Language-Team: none\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "Language: gl\n"
+"PO-Revision-Date: 2026-12-15 00:46+0000\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: survey_xlsx
 #. odoo-python
 #: code:addons/survey_xlsx/report/report_survey_xlsx.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "Created on"
-msgstr ""
+msgstr "Creado o"
 
 #. module: survey_xlsx
 #. odoo-python
 #: code:addons/survey_xlsx/report/report_survey_xlsx.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "Partner"
-msgstr ""
+msgstr "Contacto"
 
 #. module: survey_xlsx
 #: model:ir.model,name:survey_xlsx.model_survey_user_input_line
+#, fuzzy
 msgid "Survey User Input Line"
-msgstr ""
+msgstr "Liña de entrada de usuario da enquisa"
 
 #. module: survey_xlsx
 #: model:ir.actions.report,name:survey_xlsx.report_survey_xlsx
+#, fuzzy
 msgid "XLSX Report Survey"
-msgstr ""
+msgstr "Informe XLSX de enquisas"
 
 #. module: survey_xlsx
 #: model:ir.model,name:survey_xlsx.model_report_survey_xlsx
+#, fuzzy
 msgid "XLSX Report to show all the results for the survey"
-msgstr ""
+msgstr "Informe XLSX para mostrar todos os resultados da enquisa"
