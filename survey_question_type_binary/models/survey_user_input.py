@@ -36,9 +36,9 @@ class SurveyUserInput(models.Model):
     def _get_line_answer_values(self, question, answer, answer_type):
         if answer_type not in ("binary", "multi_binary"):
             return super()._get_line_answer_values(question, answer, answer_type)
-        if isinstance(answer, list | tuple):
-            answer = [binary for binary in answer if binary]
-        if not answer:
+        answers = answer if isinstance(answer, list | tuple) else [answer]
+        answers = [binary for binary in answers if binary]
+        if not answers:
             # no file: let the parent create the skipped line
             return super()._get_line_answer_values(question, False, answer_type)
         return {
@@ -53,6 +53,6 @@ class SurveyUserInput(models.Model):
                         "filename": binary.get("filename"),
                     }
                 )
-                for binary in answer
+                for binary in answers
             ],
         }

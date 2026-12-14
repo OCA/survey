@@ -213,3 +213,12 @@ class TestSurveyBinaryHttp(HttpCase):
         self.assertEqual(response.content, pdf)
         self.assertIn("attachment", response.headers["Content-Disposition"])
         self.assertIn("document.pdf", response.headers["Content-Disposition"])
+
+    def test_06_submit_with_a_wrong_answer_token(self):
+        response = self.opener.post(
+            url=f"{self.survey.get_base_url()}/survey/submit/"
+            f"{self.survey.access_token}/wrong-token",
+            json={"params": {"page_id": self.page.id}},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["result"][1], {"error": "token_wrong"})

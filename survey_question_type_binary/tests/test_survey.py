@@ -581,3 +581,14 @@ class TestSurvey(common.SurveyCase):
         # Survey manager: full access
         binary.with_user(self.survey_manager).write({"filename": "renamed.pdf"})
         self.assertEqual(binary.filename, "renamed.pdf")
+
+    def test_25_line_values_accept_a_single_file(self):
+        question_binary = self._create_binary_question()
+        vals = self.user_input1._get_line_answer_values(
+            question_binary,
+            {"data": self.image_base64, "filename": "a.png"},
+            "binary",
+        )
+        self.assertFalse(vals["skipped"])
+        self.assertEqual(len(vals["answer_binary_ids"]), 1)
+        self.assertEqual(vals["answer_binary_ids"][0][2]["filename"], "a.png")
