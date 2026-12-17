@@ -26,11 +26,18 @@
                 <t t-foreach="answer_lines[0].answer_binary_ids" t-as="answer_binary">
                     <t t-if="answer_binary.is_binary_image">
                         <img
-                            t-attf-src="/web/image?model=#{answer_binary._name}&amp;id=#{answer_binary.id}&amp;field=value_binary"
+                            t-att-src="'/survey/get_binary_answer/%s/%s/%s' % (survey.access_token, answer.access_token, answer_binary.id)"
+                            t-att-alt="answer_binary.filename"
+                            class="mw-100 h-auto"
                         />
                     </t>
                     <t t-elif="answer_binary.value_binary">
-                        <p><t t-out="answer_binary.filename" /></p>
+                        <p>
+                            <a
+                                t-att-href="'/survey/get_binary_answer/%s/%s/%s?download=1' % (survey.access_token, answer.access_token, answer_binary.id)"
+                                t-out="answer_binary.filename"
+                            />
+                        </p>
                     </t>
                     <t t-else="">
                         <input

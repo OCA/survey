@@ -3,6 +3,7 @@
 # from odoo.exceptions import ValidationError
 import base64
 
+from odoo.exceptions import AccessError
 from odoo.modules.module import get_module_resource
 
 from odoo.addons.survey.tests import common
@@ -184,3 +185,53 @@ class TestSurvey(common.SurveyCase):
         )
         self.assertEqual(answer.value_binary_type, "image/png")
         self.assertEqual(answer.value_binary_size, 9455)
+
+    def test_05_binary_answer_access_rights(self):
+        """Uploaded files follow the access rights of the survey answers."""
+        pdf = base64.b64encode(b"%PDF-1.4\n%%EOF\n")
+        self.user_input1.save_lines(
+            question=self.question_binary,
+            answer={"data": pdf, "filename": "test.pdf"},
+        )
+        binary = self.user_input1.user_input_line_ids.filtered(
+            lambda r: r.question_id == self.question_binary
+        ).answer_binary_ids
+        User = self.env["res.users"].with_context(no_reset_password=True)
+        employee = User.create(
+            {
+                "name": "Employee without survey rights",
+                "login": "employee_no_survey",
+                "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+            }
+        )
+        survey_user = User.create(
+            {
+                "name": "Survey officer",
+                "login": "survey_officer",
+                "groups_id": [(6, 0, [self.env.ref("survey.group_survey_user").id])],
+            }
+        )
+        # Internal user without survey rights: no access at all, like the
+        # standard survey.user_input.line records
+        with self.assertRaises(AccessError):
+            binary.with_user(employee).read(["value_binary"])
+        with self.assertRaises(AccessError):
+            binary.with_user(employee).write({"filename": "tampered.pdf"})
+        with self.assertRaises(AccessError):
+            self.env["survey.user_input.line_binary"].with_user(employee).create(
+                {
+                    "input_line_id": binary.input_line_id.id,
+                    "value_binary": pdf,
+                    "filename": "injected.pdf",
+                }
+            )
+        # Survey user: read only
+        self.assertEqual(
+            binary.with_user(survey_user).read(["filename"])[0]["filename"],
+            "test.pdf",
+        )
+        with self.assertRaises(AccessError):
+            binary.with_user(survey_user).write({"filename": "tampered.pdf"})
+        # Survey manager: full access
+        binary.with_user(self.survey_manager).write({"filename": "renamed.pdf"})
+        self.assertEqual(binary.filename, "renamed.pdf")
