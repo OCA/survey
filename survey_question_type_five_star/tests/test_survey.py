@@ -184,6 +184,7 @@ class TestSurvey(common.SurveyCase):
         line = self.user_input1.user_input_line_ids
         self.assertEqual(line.answer_type, "char_box")
         self.assertEqual(line.value_char_box, "Good experience")
+        self.assertEqual(question._get_stats_summary_data(line), {})
 
 
 @tagged("post_install", "-at_install")
