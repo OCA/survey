@@ -2,32 +2,29 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 from odoo import _, api, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class SurveyUserInput(models.Model):
     _inherit = "survey.user_input"
 
     def _save_lines(self, question, answer, comment=None, overwrite_existing=True):
-        old_answers = self.env["survey.user_input.line"].search(
-            [("user_input_id", "=", self.id), ("question_id", "=", question.id)]
-        )
-
-        if question.question_type in ["star_rate"]:
-            self._save_line_simple_answer(question, old_answers, answer)
-        else:
+        if question.question_type != "star_rate":
             return super()._save_lines(
                 question, answer, comment=comment, overwrite_existing=overwrite_existing
             )
 
+        old_answers = self.env["survey.user_input.line"].search(
+            [("user_input_id", "=", self.id), ("question_id", "=", question.id)]
+        )
+        if old_answers and not overwrite_existing:
+            raise UserError(_("This answer cannot be overwritten."))
+        self._save_line_simple_answer(question, old_answers, answer)
+
     def _get_line_answer_values(self, question, answer, answer_type):
-        vals = super()._get_line_answer_values(question, answer, answer_type)
-        if answer_type == "star_rate" and answer:
-            vals.update(
-                {"value_numerical_box": float(answer), "answer_type": "numerical_box"}
-            )
-            vals.pop("value_star_rate")
-        return vals
+        if answer_type == "star_rate":
+            answer_type = "numerical_box"
+        return super()._get_line_answer_values(question, answer, answer_type)
 
 
 class SurveyUserInputLine(models.Model):
