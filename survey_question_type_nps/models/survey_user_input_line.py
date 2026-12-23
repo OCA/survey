@@ -2,37 +2,33 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class SurveyUserInput(models.Model):
     _inherit = "survey.user_input"
 
     def _save_lines(self, question, answer, comment=None, overwrite_existing=True):
-        old_answers = self.env["survey.user_input.line"].search(
-            [("user_input_id", "=", self.id), ("question_id", "=", question.id)]
-        )
-
-        if question.question_type in ["nps_rate"]:
-            return self._save_line_simple_answer(question, old_answers, answer)
-        else:
+        if question.question_type != "nps_rate":
             return super()._save_lines(
                 question, answer, comment=comment, overwrite_existing=overwrite_existing
             )
+        old_answers = self.env["survey.user_input.line"].search(
+            [("user_input_id", "=", self.id), ("question_id", "=", question.id)]
+        )
+        if old_answers and not overwrite_existing:
+            raise UserError(_("This answer cannot be overwritten."))
+        return self._save_line_simple_answer(question, old_answers, answer)
 
     def _get_line_answer_values(self, question, answer, answer_type):
-        vals = super()._get_line_answer_values(question, answer, answer_type)
-        if answer_type == "nps_rate" and answer:
-            value = float(answer)
-            nps = 1 if value >= 9 else -1 if value <= 6 else 0
-            vals.update(
-                {
-                    "value_numerical_box": float(answer),
-                    "answer_type": "numerical_box",
-                    "value_nps": nps,
-                }
-            )
-            vals.pop("value_nps_rate")
+        if answer_type != "nps_rate":
+            return super()._get_line_answer_values(question, answer, answer_type)
+        vals = super()._get_line_answer_values(question, answer, "numerical_box")
+        if vals["skipped"]:
+            vals.update(value_numerical_box=0, value_nps=0)
+        else:
+            value = vals["value_numerical_box"]
+            vals["value_nps"] = 1 if value >= 9 else -1 if value <= 6 else 0
         return vals
 
 
